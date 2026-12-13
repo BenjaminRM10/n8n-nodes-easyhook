@@ -165,25 +165,6 @@ export class EasyhookTrigger implements INodeType {
         const node = this.getNode();
         const name = `n8n:${workflow.id ?? "workflow"}:${node.id ?? node.name}`;
 
-        const existing = await easyhookRequest.call(
-          this,
-          "GET",
-          "/v1/webhooks",
-        );
-        for (const hook of readArray(existing, "webhooks")) {
-          if (
-            hook.name === name &&
-            hook.url === webhookUrl &&
-            typeof hook.id === "string"
-          ) {
-            await easyhookRequest.call(
-              this,
-              "DELETE",
-              `/v1/webhooks/${hook.id}`,
-            );
-          }
-        }
-
         const provider = normalizeProvider(
           this.getNodeParameter("providers", ""),
         );
@@ -207,6 +188,18 @@ export class EasyhookTrigger implements INodeType {
             scope_type: requestedScopeType,
           },
         );
+        const scopeType = requestedScopeType;
+        const scopeFrom = this.getNodeParameter("scopeFrom", "") as string;
+        if (
+          !readOptionValues(options, "scope_types").includes(scopeType) ||
+          (scopeType !== "organization" &&
+            !readOptionValues(options, "scope_identifiers").includes(scopeFrom))
+        ) {
+          throw new NodeOperationError(
+            this.getNode(),
+            "sender_not_allowed · Select a connected sender allowed by this Easyhook API key or ask an admin to edit its access.",
+          );
+        }
         const allowedEvents = new Set(readOptionValues(options, "events"));
         const selectedEvents = this.getNodeParameter("events", []) as string[];
         const events = selectedEvents.filter((event) =>
@@ -218,20 +211,25 @@ export class EasyhookTrigger implements INodeType {
             "Select at least one Easyhook event",
           );
         }
-        const allowedScopes = new Set(readOptionValues(options, "scope_types"));
-        const scopeType = allowedScopes.has(requestedScopeType)
-          ? requestedScopeType
-          : "organization";
-        const scopeFrom = this.getNodeParameter("scopeFrom", "") as string;
-        if (
-          scopeType !== "organization" &&
-          !readOptionValues(options, "scope_identifiers").includes(scopeFrom)
-        ) {
-          throw new NodeOperationError(
-            this.getNode(),
-            "Select a connected Easyhook account for the chosen provider and scope",
-          );
+        const existing = await easyhookRequest.call(
+          this,
+          "GET",
+          "/v1/webhooks",
+        );
+        for (const hook of readArray(existing, "webhooks")) {
+          if (
+            hook.name === name &&
+            hook.url === webhookUrl &&
+            typeof hook.id === "string"
+          ) {
+            await easyhookRequest.call(
+              this,
+              "DELETE",
+              `/v1/webhooks/${hook.id}`,
+            );
+          }
         }
+
         const response = await easyhookRequest.call(
           this,
           "POST",

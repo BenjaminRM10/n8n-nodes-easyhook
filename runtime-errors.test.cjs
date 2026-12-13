@@ -51,3 +51,33 @@ test('non-JSON transport errors remain errors', async () => {
   assert.equal(typeof result.json.error, 'string');
   assert.equal(result.json.error_code, undefined);
 });
+
+test('sender restrictions explain the fix and retain safe diagnostics on JSON and binary routes', async () => {
+  const denied = { ...body, error: 'sender_not_allowed' };
+  for (const data of [denied, Buffer.from(JSON.stringify(denied))]) {
+    const failure = { response: { status: 403, data } };
+    const [[{ json }]] = await execute(failure);
+    assert.match(json.error, /sender_not_allowed.*allowed sender.*qa-request-1/);
+    assert.equal(json.error_code, denied.error);
+    assert.equal(json.http_status, 403);
+    assert.equal(json.retryable, false);
+    await assert.rejects(execute(failure, false), /sender_not_allowed.*allowed sender/);
+  }
+});
+
+test('trigger cannot widen a denied scope or remove the previous subscription', async () => {
+  const { EasyhookTrigger } = require('./dist/nodes/EasyhookTrigger/EasyhookTrigger.node.js');
+  for (const types of [[], [{ value: 'organization' }], [{ value: 'phone' }]]) {
+    const requests = [];
+    await assert.rejects(new EasyhookTrigger().webhookMethods.default.create.call({
+      getNode: () => node, getNodeWebhookUrl: () => 'https://example.org/hook',
+      getWorkflow: () => ({}), getWorkflowStaticData: () => ({}),
+      getNodeParameter: key => ({ providers: 'whatsapp', scopeType: 'phone', scopeFrom: 'blocked', events: ['*'] })[key],
+      helpers: { httpRequestWithAuthentication: async (_, request) => {
+        requests.push([request.method, new URL(request.url).pathname]);
+        return { scope_types: types, scope_identifiers: [], events: [{ value: '*' }] };
+      } },
+    }), /sender_not_allowed/);
+    assert.deepEqual(requests, [['GET', '/v1/webhooks/options']]);
+  }
+});

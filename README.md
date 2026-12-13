@@ -426,3 +426,7 @@ npm pack --dry-run
 ```
 
 Releases are published from GitHub Actions with npm provenance. See [CONTRIBUTING.md](CONTRIBUTING.md) for the validation and release workflow.
+
+### Sender restrictions
+
+Use a credential whose key allows the selected **From** number or channel. On 403 `sender_not_allowed`, choose a permitted sender or edit the key in Easyhook under **API**. Retrying the same input cannot fix a permission error. An organization trigger receives only events from senders allowed by the key. Grant webhook read and write access to manage triggers.

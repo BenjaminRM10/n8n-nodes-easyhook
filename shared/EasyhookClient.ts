@@ -79,6 +79,7 @@ export async function easyhookDownload(
 }
 
 function errorObject(value: unknown): Record<string, unknown> | undefined {
+  if (Buffer.isBuffer(value)) value = value.toString("utf8");
   if (typeof value === "string") {
     try { return errorObject(JSON.parse(value)); } catch { return undefined; }
   }
@@ -107,7 +108,10 @@ function easyhookApiError(context: EasyhookRequestFunctions, error: unknown): No
   if (typeof body.retryable === "boolean") diagnostic.retryable = body.retryable;
   const status = Number(response.status ?? response.statusCode ?? reason.statusCode ?? outer.httpCode);
   if (Number.isInteger(status) && status >= 400 && status <= 599) diagnostic.http_status = status;
-  const message = `${body.error}${diagnostic.request_id ? ` · request_id: ${diagnostic.request_id}` : ""}`;
+  const hint = body.error === "sender_not_allowed"
+    ? " · This API key cannot use that number or channel. Select an allowed sender or edit the key in Easyhook."
+    : "";
+  const message = `${body.error}${hint}${diagnostic.request_id ? ` · request_id: ${diagnostic.request_id}` : ""}`;
   const normalized = new NodeApiError(context.getNode(), { message }, {
     message,
     httpCode: diagnostic.http_status ? String(diagnostic.http_status) : undefined,
