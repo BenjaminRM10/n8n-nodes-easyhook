@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.43
+
+- Explain how to resolve `sender_not_allowed` while preserving the API error code and request ID, including on downloads.
+- Validate the selected webhook scope before replacing a trigger subscription. An unavailable sender stops activation without falling back to organization delivery.
+
 ## 0.2.40
 
 - Keep the node catalog aligned with Easyhook's production contract by
