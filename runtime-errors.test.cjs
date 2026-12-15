@@ -81,3 +81,39 @@ test('trigger cannot widen a denied scope or remove the previous subscription', 
     assert.deepEqual(requests, [['GET', '/v1/webhooks/options']]);
   }
 });
+
+test('reads optional fields from Additional Options collections and keeps legacy top-level fallback', async () => {
+  const sent = [];
+  const run = (params, legacy = {}) => new Easyhook().execute.call({
+    getNode: () => ({ ...node, parameters: legacy }),
+    getInputData: () => [{ json: {} }],
+    getNodeParameter: (key, _index, fallback) => (key in params ? params[key] : fallback),
+    continueOnFail: () => false,
+    helpers: {
+      httpRequestWithAuthentication: async (_cred, opts) => {
+        sent.push({ method: opts.method, url: new URL(opts.url).pathname, body: opts.body });
+        return { ok: true };
+      },
+    },
+  });
+
+  await run({
+    resource: 'message', operation: 'sendText', from: '5215550000', to: '5215551111', body: 'Hola',
+    humanizedDelivery: 'standard',
+    options: { at: '2026-12-20T10:00:00-06:00', messageChannel: 'whatsapp', clientReference: 'ref-1' },
+  });
+  await run(
+    { resource: 'voiceCall', operation: 'startAiCall', from: '+15550000', to: '+15551111', maxDurationSeconds: 120, voiceCallIdempotencyKey: 'k1', voiceCallAdditionalOptions: { contextFields: { field: [{ key: 'patient', value: 'Ana' }] } } },
+  );
+  await run(
+    { resource: 'voiceCall', operation: 'startAiCall', from: '+15550000', to: '+15551111', maxDurationSeconds: 120, voiceCallIdempotencyKey: 'k2', voiceCallAdditionalOptions: {} },
+    { voiceCallContext: '{"legacy":true}' },
+  );
+
+  assert.deepEqual(sent[0], {
+    method: 'POST', url: '/v1/messages/text',
+    body: { from: '5215550000', to: '5215551111', body: 'Hola', at: '2026-12-20T10:00:00-06:00', client_reference: 'ref-1', channel: 'whatsapp' },
+  });
+  assert.deepEqual(sent[1].body.context, { patient: 'Ana' });
+  assert.deepEqual(sent[2].body.context, { legacy: true });
+});
