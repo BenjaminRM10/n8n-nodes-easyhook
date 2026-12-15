@@ -1,6 +1,6 @@
 {
   "name": "n8n-nodes-easyhook",
-  "version": "0.2.43",
+  "version": "0.2.44",
   "description": "n8n nodes for the Easyhook multichannel messaging API.",
   "license": "MIT",
   "author": {

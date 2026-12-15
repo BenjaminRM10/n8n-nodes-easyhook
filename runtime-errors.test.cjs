@@ -117,3 +117,104 @@ test('reads optional fields from Additional Options collections and keeps legacy
   assert.deepEqual(sent[1].body.context, { patient: 'Ana' });
   assert.deepEqual(sent[2].body.context, { legacy: true });
 });
+
+test('saved 0.2.42 workflows remain compatible including renamed operations and legacy expressions', async () => {
+  const sent = [];
+  const evalValues = {
+    '={{ $json.caption }}': 'Factura diciembre',
+    '={{ $json.sendAt }}': '2026-12-21T09:00:00-06:00',
+    '={{ $json.ctx }}': { ticket: 'T-42' },
+    '={{ $json.note }}': 'Te reenvío esto',
+  };
+  const run = (params, legacy = {}) => new Easyhook().execute.call({
+    getNode: () => ({ ...node, parameters: legacy }),
+    getInputData: () => [{ json: {} }],
+    getNodeParameter: (key, _index, fallback) => (key in params ? params[key] : fallback),
+    evaluateExpression: (expr) => evalValues[expr],
+    continueOnFail: () => false,
+    helpers: {
+      httpRequestWithAuthentication: async (_cred, opts) => {
+        sent.push({ method: opts.method, url: new URL(opts.url).pathname, body: opts.body });
+        return { ok: true };
+      },
+    },
+  });
+
+  // 1. sendMedia saved in 0.2.42 with legacy top-level caption, filename, at (expression), messageChannel
+  await run(
+    {
+      resource: 'message', operation: 'sendMedia', from: '5215550000', to: '5215551111',
+      mediaType: 'document', mediaReferenceType: 'link', mediaLink: 'https://example.com/a.pdf',
+      options: {},
+    },
+    { caption: '={{ $json.caption }}', filename: 'factura.pdf', at: '={{ $json.sendAt }}', messageChannel: 'whatsapp' },
+  );
+
+  // 2. Renamed email operations (sendEmail, forwardEmail, updateEmail) with legacy top-level fields
+  await run(
+    {
+      resource: 'email', operation: 'sendEmail', from: 'soporte@example.com', to: 'cliente@example.com',
+      emailSubject: 'Hola', emailBody: 'Texto', emailAdditionalOptions: {}, 'emailAttachments.attachment': [],
+    },
+    { emailHtml: '<p>Hola</p>', emailThreadId: 'thr_1', emailInReplyTo: '<m1@ex>', emailReferences: '<m0@ex>' },
+  );
+  await run(
+    {
+      resource: 'email', operation: 'forwardEmail', from: 'soporte@example.com', to: 'otro@example.com',
+      emailReplyToMessageId: 'msg_1', emailAdditionalOptions: {},
+    },
+    { emailForwardNote: '={{ $json.note }}' },
+  );
+  await run(
+    {
+      resource: 'email', operation: 'updateEmail', from: 'soporte@example.com',
+      emailReplyToMessageId: 'msg_1', emailAction: 'mark_read',
+    },
+  );
+
+  // 3. messageControl & onboarding & voiceCall with legacy top-level fields and expressions
+  await run(
+    { resource: 'messageControl', operation: 'sendReaction', from: '5215550000', to: '5215551111', messageId: 'wamid.1', messageControlAdditionalOptions: {} },
+    { reactionEmoji: '🔥' },
+  );
+  await run(
+    { resource: 'messageControl', operation: 'sendTyping', from: '5215550000', to: '5215551111', messageControlAdditionalOptions: {} },
+    { messageId: 'wamid.2' },
+  );
+  await run(
+    { resource: 'onboarding', operation: 'createOnboarding', onboardingProvider: 'whatsapp', onboardingSignupMode: 'coexistence', onboardingLanguage: 'es', onboardingAdditionalOptions: {} },
+    { onboardingReturnUrl: 'https://app.example.com/done' },
+  );
+  await run(
+    { resource: 'voiceCall', operation: 'startAiCall', from: '+15550000', to: '+15551111', maxDurationSeconds: 60, voiceCallIdempotencyKey: 'k3', voiceCallAdditionalOptions: {} },
+    { voiceCallContext: '={{ $json.ctx }}' },
+  );
+
+  assert.deepEqual(sent[0], {
+    method: 'POST', url: '/v1/messages/media',
+    body: {
+      from: '5215550000', to: '5215551111', channel: 'whatsapp', type: 'document',
+      caption: 'Factura diciembre', filename: 'factura.pdf', at: '2026-12-21T09:00:00-06:00',
+      link: 'https://example.com/a.pdf',
+    },
+  });
+  assert.deepEqual(sent[1], {
+    method: 'POST', url: '/v1/messages/email',
+    body: {
+      from: 'soporte@example.com', to: 'cliente@example.com', subject: 'Hola', body: 'Texto',
+      html: '<p>Hola</p>', thread_id: 'thr_1', in_reply_to: '<m1@ex>', references: '<m0@ex>', attachments: [],
+    },
+  });
+  assert.deepEqual(sent[2], {
+    method: 'POST', url: '/v1/messages/email/forward',
+    body: { from: 'soporte@example.com', to: 'otro@example.com', message_id: 'msg_1', note: 'Te reenvío esto' },
+  });
+  assert.deepEqual(sent[3], {
+    method: 'POST', url: '/v1/email/actions',
+    body: { from: 'soporte@example.com', message_id: 'msg_1', action: 'mark_read' },
+  });
+  assert.deepEqual(sent[4].body, { from: '5215550000', to: '5215551111', message_id: 'wamid.1', emoji: '🔥' });
+  assert.deepEqual(sent[5].body, { from: '5215550000', message_id: 'wamid.2' });
+  assert.equal(sent[6].body.return_url, 'https://app.example.com/done');
+  assert.deepEqual(sent[7].body.context, { ticket: 'T-42' });
+});

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.44
+
+- Address all n8n community package verification findings: remove redundant `Email` suffixes from Email operation display names, mark required node fields explicitly, move optional parameters into `Additional Options` collections, and replace raw `voiceCallContext` JSON input with typed key/value context fields.
+- Preserve backwards compatibility for workflows saved on `0.2.42`, including evaluating n8n expressions stored in legacy top-level parameters.
+
 ## 0.2.43
 
 - Explain how to resolve `sender_not_allowed` while preserving the API error code and request ID, including on downloads.

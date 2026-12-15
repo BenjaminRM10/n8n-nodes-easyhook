@@ -2113,7 +2113,7 @@ async function executeVoiceCallOperation(
     }, undefined, headers);
   }
   const voiceOptions = this.getNodeParameter("voiceCallAdditionalOptions", itemIndex, {}) as IDataObject;
-  const legacyContext = readLegacyParameter(this, "voiceCallContext");
+  const legacyContext = readLegacyParameter(this, itemIndex, "voiceCallContext");
   const contextFields = (voiceOptions.contextFields as IDataObject | undefined)?.field;
   const context: IDataObject = Array.isArray(contextFields) && contextFields.length > 0
     ? Object.fromEntries(
@@ -2135,10 +2135,16 @@ async function executeVoiceCallOperation(
   }, undefined, headers);
 }
 
-function readLegacyParameter(context: IExecuteFunctions, name: string): string {
+function readLegacyParameter(context: IExecuteFunctions, itemIndex: number, name: string): string {
   const params = (context.getNode().parameters ?? {}) as IDataObject;
-  const value = params[name];
-  return typeof value === "string" ? value : "";
+  const raw = params[name];
+  if (typeof raw !== "string" || raw === "") return "";
+  if (raw.startsWith("=") && typeof context.evaluateExpression === "function") {
+    const evaluated = context.evaluateExpression(raw, itemIndex);
+    if (evaluated === null || evaluated === undefined) return "";
+    return typeof evaluated === "string" ? evaluated : JSON.stringify(evaluated);
+  }
+  return raw;
 }
 
 function readOptionalString(
@@ -2151,7 +2157,7 @@ function readOptionalString(
   const collection = context.getNodeParameter(collectionName, itemIndex, {}) as IDataObject;
   const fromCollection = collection[fieldName];
   if (typeof fromCollection === "string" && fromCollection !== "") return fromCollection;
-  return readLegacyParameter(context, legacyParamName);
+  return readLegacyParameter(context, itemIndex, legacyParamName);
 }
 
 async function executeMessageOperation(
@@ -2209,7 +2215,7 @@ async function executeMessageOperation(
       itemIndex,
       "standard",
     ) as boolean | string;
-    const messageId = readLegacyParameter(this, "messageId");
+    const messageId = readLegacyParameter(this, itemIndex, "messageId");
     const channel = readOptionalString(this, itemIndex, "options", "messageChannel");
     if (humanizedDelivery === true || humanizedDelivery === "humanized") {
       return easyhookRequest.call(
@@ -2390,9 +2396,9 @@ async function executeMessageOperation(
         body: this.getNodeParameter("emailBody", itemIndex) as string,
         html: readOptionalString(this, itemIndex, "emailAdditionalOptions", "emailHtml"),
         reply_to_message_id: replyToMessageId,
-        thread_id: readLegacyParameter(this, "emailThreadId"),
-        in_reply_to: readLegacyParameter(this, "emailInReplyTo"),
-        references: readLegacyParameter(this, "emailReferences"),
+        thread_id: readLegacyParameter(this, itemIndex, "emailThreadId"),
+        in_reply_to: readLegacyParameter(this, itemIndex, "emailInReplyTo"),
+        references: readLegacyParameter(this, itemIndex, "emailReferences"),
         attachments,
       }),
     );
