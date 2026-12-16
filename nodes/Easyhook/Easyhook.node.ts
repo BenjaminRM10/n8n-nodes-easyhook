@@ -2147,6 +2147,19 @@ function readLegacyParameter(context: IExecuteFunctions, itemIndex: number, name
   return raw;
 }
 
+function readReactionEmoji(context: IExecuteFunctions, itemIndex: number): string {
+  const nodeParameters = (context.getNode().parameters ?? {}) as IDataObject;
+  const collection = context.getNodeParameter("messageControlAdditionalOptions", itemIndex, {}) as IDataObject;
+  // Workflows saved by 0.2.42 do not contain the moved collection. Their
+  // omitted default was 👍, so preserve that behavior after the 0.2.44 move.
+  if (!Object.prototype.hasOwnProperty.call(nodeParameters, "messageControlAdditionalOptions")) {
+    const legacy = readLegacyParameter(context, itemIndex, "reactionEmoji");
+    return legacy || "👍";
+  }
+  if (typeof collection.reactionEmoji === "string") return collection.reactionEmoji;
+  return "👍";
+}
+
 function readOptionalString(
   context: IExecuteFunctions,
   itemIndex: number,
@@ -2577,12 +2590,7 @@ async function executeMessageOperation(
   if (operation === "sendReaction") {
     const to = this.getNodeParameter("to", itemIndex) as string;
     const messageId = this.getNodeParameter("messageId", itemIndex) as string;
-    const emoji = readOptionalString(
-      this,
-      itemIndex,
-      "messageControlAdditionalOptions",
-      "reactionEmoji",
-    );
+    const emoji = readReactionEmoji(this, itemIndex);
     return easyhookRequest.call(this, "POST", "/v1/messages/reaction", {
       from,
       to,

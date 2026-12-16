@@ -118,6 +118,22 @@ test('reads optional fields from Additional Options collections and keeps legacy
   assert.deepEqual(sent[2].body.context, { legacy: true });
 });
 
+test('saved 0.2.42 reaction without stored reactionEmoji keeps the 👍 default', async () => {
+  const sent = [];
+  const result = await new Easyhook().execute.call({
+    getNode: () => ({ ...node, parameters: {} }),
+    getInputData: () => [{ json: {} }],
+    getNodeParameter: (key, _index, fallback) => ({
+      resource: 'messageControl', operation: 'sendReaction', from: '5215550000',
+      to: '5215551111', messageId: 'wamid.old'
+    })[key] ?? fallback,
+    continueOnFail: () => false,
+    helpers: { httpRequestWithAuthentication: async (_cred, opts) => { sent.push(opts.body); return { ok: true }; } },
+  });
+  assert.equal(result.length, 1);
+  assert.deepEqual(sent[0], { from: '5215550000', to: '5215551111', message_id: 'wamid.old', emoji: '👍' });
+});
+
 test('saved 0.2.42 workflows remain compatible including renamed operations and legacy expressions', async () => {
   const sent = [];
   const evalValues = {
