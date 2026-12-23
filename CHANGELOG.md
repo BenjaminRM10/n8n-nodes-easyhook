@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.3.0 (draft, pending approval)
+
+- Build workflows with 84 Easyhook actions and 15 Easyhook Session actions. The route inventory covers 98 public routes directly and four aliases. Disconnecting senders and buying numbers remain portal-only.
+- Check account permissions and sender health, update contact names, page through conversations or email threads, wait for new messages and check scheduled deliveries. Send temporary Messenger or Instagram files from binary input.
+- Manage WhatsApp Flows and consent settings, upload template headers and delete templates. Pause, resume or replay external webhook deliveries independently of Easyhook Trigger.
+- Search available numbers and prices, configure call routing, request WhatsApp calling permission and handle human calls alongside AI calls.
+- Use Easyhook Session for Live Chat visitors and hosted onboarding without an organization credential. Pass tokens per item through trusted expressions. Disable execution data retention when handling secrets.
+- Saved workflow keys and existing credentials stay valid. Resource labels are now Message, Email, WhatsApp and Scheduled Message. Forward shows its recipient, templates expose the sender, and read and typing actions include the recipient. Show Typing requires the inbound message ID. Choose standard delivery for scheduled sends.
+
+## 0.2.45
+
+- Keep the default reaction emoji for workflows saved before reaction settings moved to Additional Options.
+
 ## 0.2.44
 
 - Address all n8n community package verification findings: remove redundant `Email` suffixes from Email operation display names, mark required node fields explicitly, move optional parameters into `Additional Options` collections, and replace raw `voiceCallContext` JSON input with typed key/value context fields.
