@@ -230,7 +230,7 @@ test('saved 0.2.42 workflows remain compatible including renamed operations and 
     body: { from: 'soporte@example.com', message_id: 'msg_1', action: 'mark_read' },
   });
   assert.deepEqual(sent[4].body, { from: '5215550000', to: '5215551111', message_id: 'wamid.1', emoji: '🔥' });
-  assert.deepEqual(sent[5].body, { from: '5215550000', message_id: 'wamid.2' });
+  assert.deepEqual(sent[5].body, { from: '5215550000', to: '5215551111', message_id: 'wamid.2' });
   assert.equal(sent[6].body.return_url, 'https://app.example.com/done');
   assert.deepEqual(sent[7].body.context, { ticket: 'T-42' });
 });

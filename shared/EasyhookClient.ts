@@ -13,7 +13,7 @@ export type EasyhookRequestFunctions =
   | ILoadOptionsFunctions
   | IHookFunctions;
 
-export type EasyhookHttpMethod = "GET" | "POST" | "PUT" | "DELETE";
+export type EasyhookHttpMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 
 export async function easyhookRequest(
   this: EasyhookRequestFunctions,
@@ -31,6 +31,7 @@ export async function easyhookRequest(
     body,
     headers,
     json: true,
+    ...(qs?.timeout_seconds ? { timeout: Number(qs.timeout_seconds) * 1000 + 15000 } : {}),
   };
 
   try {
@@ -88,14 +89,14 @@ function errorObject(value: unknown): Record<string, unknown> | undefined {
     : undefined;
 }
 
-function easyhookApiError(context: EasyhookRequestFunctions, error: unknown): NodeApiError {
+export function easyhookApiError(context: EasyhookRequestFunctions, error: unknown, sensitive = false): NodeApiError {
   const outer = errorObject(error) ?? {};
   const reason = errorObject(outer.reason) ?? outer;
   const response = errorObject(reason.response) ?? {};
   const body = [response.data, response.body, reason.error, reason.body, reason]
     .map(errorObject)
     .find((value) => typeof value?.error === "string" && /^[a-z][a-z0-9_]{1,120}$/.test(value.error));
-  if (!body) return new NodeApiError(context.getNode(), error as JsonObject);
+  if (!body) return new NodeApiError(context.getNode(), sensitive ? { message: "Session request failed. Check the session and origin." } : error as JsonObject);
 
   // Keep actionable diagnostics, never the HTTP request/config (API credentials)
   // or arbitrary provider payloads in workflow output.

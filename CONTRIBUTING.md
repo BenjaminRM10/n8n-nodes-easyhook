@@ -24,3 +24,11 @@ Releases are published only by `.github/workflows/publish.yml`:
 4. GitHub Actions validates and publishes the package with npm provenance.
 
 Do not publish releases from a local machine.
+
+## Offline checks
+
+Build before running `npm test`. The suite loads the compiled nodes, reads
+`docs/inventory.md` and executes each operation with mocked n8n HTTP helpers.
+Run `npm run test:local-api` with a built sibling Easyhook checkout for the
+Fastify integration. It injects requests in memory with synthetic authentication,
+media, webhook and wallet stores. No live endpoint or npm publication is needed.

@@ -1,3 +1,5 @@
+import { operationsFor, propertiesFor } from "../../shared/OperationFields";
+import { executePublicOperation, operations, resources } from "./Operations";
 import type {
   IDataObject,
   IExecuteFunctions,
@@ -149,6 +151,63 @@ const templateLanguageOptions: INodePropertyOptions[] = [
   ["zu", "Zulu"],
 ].map(([value, label]) => ({ name: `${value} · ${label}`, value }));
 
+const voiceCallChoices = [
+  ...operationsFor(operations, "voiceCall"),
+  { name: "Get Call", value: "getCall", action: "Get a voice call" },
+  { name: "Hang Up", value: "hangupCall", action: "Hang up a voice call" },
+  {
+    name: "Record Consent",
+    value: "recordVoiceConsent",
+    action: "Record voice consent",
+  },
+  {
+    name: "Start AI Call",
+    value: "startAiCall",
+    action: "Start a consented AI voice call",
+  },
+].sort((a, b) => a.name.localeCompare(b.name));
+
+const templateChoices = [
+  ...operationsFor(operations, "template"),
+  {
+    name: "Check Category",
+    value: "classify",
+    action: "Check a template category",
+  },
+  {
+    name: "Create",
+    value: "create",
+    action: "Send a template to meta for approval",
+  },
+  { name: "List", value: "list", action: "List templates" },
+  {
+    name: "Sync From Meta",
+    value: "sync",
+    action: "Sync templates from meta",
+  },
+].sort((a, b) => a.name.localeCompare(b.name));
+
+const mediaChoices = [
+  ...operationsFor(operations, "media"),
+  { name: "Delete", value: "delete", action: "Delete reusable media" },
+  {
+    name: "Download",
+    value: "download",
+    action: "Download private easyhook media",
+  },
+  { name: "List", value: "list", action: "List reusable media" },
+  { name: "Upload", value: "upload", action: "Upload reusable media" },
+].sort((a, b) => a.name.localeCompare(b.name));
+
+const scheduledMessageChoices = [
+  ...operationsFor(operations, "scheduledMessage"),
+  {
+    name: "Cancel",
+    value: "cancel",
+    action: "Cancel a scheduled message",
+  },
+].sort((a, b) => a.name.localeCompare(b.name));
+
 export class Easyhook implements INodeType {
   description: INodeTypeDescription = {
     displayName: "Easyhook",
@@ -180,33 +239,30 @@ export class Easyhook implements INodeType {
         type: "options",
         noDataExpression: true,
         options: [
+          ...resources,
           {
-            name: "Cancel Scheduled Message",
+            name: "Scheduled Message",
             value: "scheduledMessage",
           },
-          { name: "Email Only", value: "email" },
+          { name: "Email", value: "email" },
           { name: "Media", value: "media" },
-          { name: "Message Action", value: "message" },
+          { name: "Message", value: "message" },
           { name: "Message Control", value: "messageControl" },
           { name: "Onboarding", value: "onboarding" },
           { name: "Template", value: "template" },
           { name: "Voice Call", value: "voiceCall" },
-          { name: "WhatsApp Only", value: "whatsapp" },
-        ],
+          { name: "WhatsApp", value: "whatsapp" },
+        ].sort((a, b) => a.name.localeCompare(b.name)),
         default: "message",
       },
+      ...propertiesFor(operations, resources.map(({ value }) => value)),
       {
         displayName: "Operation",
         name: "operation",
         type: "options",
         noDataExpression: true,
         displayOptions: { show: { resource: ["voiceCall"] } },
-        options: [
-          { name: "Get Call", value: "getCall", action: "Get a voice call" },
-          { name: "Hang Up", value: "hangupCall", action: "Hang up a voice call" },
-          { name: "Record Consent", value: "recordVoiceConsent", action: "Record voice consent" },
-          { name: "Start AI Call", value: "startAiCall", action: "Start a consented AI voice call" },
-        ],
+        options: voiceCallChoices,
         default: "startAiCall",
       },
       {
@@ -371,16 +427,7 @@ export class Easyhook implements INodeType {
         type: "options",
         noDataExpression: true,
         displayOptions: { show: { resource: ["media"] } },
-        options: [
-          { name: "Delete", value: "delete", action: "Delete reusable media" },
-          {
-            name: "Download",
-            value: "download",
-            action: "Download private easyhook media",
-          },
-          { name: "List", value: "list", action: "List reusable media" },
-          { name: "Upload", value: "upload", action: "Upload reusable media" },
-        ],
+        options: mediaChoices,
         default: "list",
       },
       {
@@ -458,24 +505,7 @@ export class Easyhook implements INodeType {
         type: "options",
         noDataExpression: true,
         displayOptions: { show: { resource: ["template"] } },
-        options: [
-          {
-            name: "Check Category",
-            value: "classify",
-            action: "Check a template category",
-          },
-          {
-            name: "Create",
-            value: "create",
-            action: "Send a template to meta for approval",
-          },
-          { name: "List", value: "list", action: "List templates" },
-          {
-            name: "Sync From Meta",
-            value: "sync",
-            action: "Sync templates from meta",
-          },
-        ],
+        options: templateChoices,
         default: "list",
       },
       {
@@ -484,13 +514,7 @@ export class Easyhook implements INodeType {
         type: "options",
         noDataExpression: true,
         displayOptions: { show: { resource: ["scheduledMessage"] } },
-        options: [
-          {
-            name: "Cancel",
-            value: "cancel",
-            action: "Cancel a scheduled message",
-          },
-        ],
+        options: scheduledMessageChoices,
         default: "cancel",
       },
       {
@@ -514,6 +538,7 @@ export class Easyhook implements INodeType {
               ...whatsappOperations,
               "sendOnboarding",
               "create",
+              "list",
               "sync",
               "startAiCall",
               "recordVoiceConsent",
@@ -564,7 +589,7 @@ export class Easyhook implements INodeType {
         displayOptions: {
           show: {
             resource: ["email"],
-            operation: emailContentOperations,
+            operation: [...emailContentOperations, "forwardEmail"],
           },
         },
       },
@@ -1572,6 +1597,7 @@ export class Easyhook implements INodeType {
             options: [
               { name: "Automatic (Unique Sender)", value: "" },
               { name: "Instagram", value: "instagram" },
+              { name: "Live Chat", value: "live_chat" },
               { name: "Mercado Libre", value: "mercadolibre" },
               { name: "Messenger", value: "messenger" },
               { name: "SMS", value: "sms" },
@@ -1591,6 +1617,7 @@ export class Easyhook implements INodeType {
             description:
               "Optional application identifier returned in scheduled-message lifecycle and delivery-status events",
           },
+          { displayName: "Expires At", name: "expiresAt", type: "string", default: "", description: "ISO dispatch deadline after Schedule At" },
           {
             displayName: "Filename",
             name: "filename",
@@ -1604,7 +1631,7 @@ export class Easyhook implements INodeType {
             type: "string",
             default: "",
             description:
-              "Stable key for safely retrying a scheduled send. Reusing it returns the original scheduled message instead of creating another task.",
+              "Reuse the same key only when retrying this send",
           },
           {
             displayName: "Schedule At",
@@ -1667,7 +1694,7 @@ export class Easyhook implements INodeType {
             type: "string",
             default: "",
             description:
-              "Optional inbound message ID when sending typing indicators on channels that support it",
+              "Inbound message ID required for Show Typing",
           },
           {
             displayName: "Reaction",
@@ -1692,6 +1719,10 @@ export class Easyhook implements INodeType {
           },
         },
         options: [
+          { displayName: "Customer Email", name: "customerEmail", type: "string", default: "" },
+          { displayName: "Customer Name", name: "customerName", type: "string", default: "" },
+          { displayName: "Expires in Seconds", name: "expiresInSeconds", type: "number", default: 900, typeOptions: { minValue: 300, maxValue: 3600 } },
+          { displayName: "Metadata", name: "metadata", type: "json", default: "{}", description: "Non-sensitive customer fields visible on the hosted session" },
           {
             displayName: "Return URL",
             name: "onboardingReturnUrl",
@@ -1777,7 +1808,7 @@ export class Easyhook implements INodeType {
             resource === "message" &&
             operation === "sendText" &&
             humanizedDelivery === "humanized" &&
-            !["whatsapp", "messenger", "instagram", "telegram"].includes(provider)
+            !["whatsapp", "messenger", "instagram", "telegram", "live_chat"].includes(provider)
           )
             return [];
           const label = typeof option.name === "string" ? option.name : "";
@@ -1945,6 +1976,12 @@ export class Easyhook implements INodeType {
       try {
         const resource = this.getNodeParameter("resource", i) as string;
         const operation = this.getNodeParameter("operation", i) as string;
+        const added = operations.find(entry => entry.resource === resource && entry.value === operation);
+        if (added) {
+          const json = await executePublicOperation(this, i, added);
+          returnData.push({ json, pairedItem: { item: i } });
+          continue;
+        }
         if (resource === "media" && operation === "download") {
           const url = this.getNodeParameter("mediaDownloadUrl", i) as string;
           const property = this.getNodeParameter(
@@ -2015,6 +2052,7 @@ function senderSupportsNodeOperation(
   if (resource === "whatsapp" || resource === "template")
     return provider === "whatsapp";
   if (resource === "message") {
+    if (provider === "live_chat") return operation !== "sendQuickReplies";
     if (operation === "sendInteractive")
       return ["whatsapp", "messenger", "instagram", "telegram", "tiktok", "sms"].includes(
         provider,
@@ -2022,7 +2060,7 @@ function senderSupportsNodeOperation(
     if (operation === "sendQuickReplies")
       return ["messenger", "instagram"].includes(provider);
     if (operation === "sendMedia")
-      return ["whatsapp", "messenger", "instagram", "telegram", "tiktok"].includes(
+      return ["whatsapp", "messenger", "instagram", "telegram", "tiktok", "sms"].includes(
         provider,
       );
     return [
@@ -2036,6 +2074,7 @@ function senderSupportsNodeOperation(
     ].includes(provider);
   }
   if (resource === "messageControl") {
+    if (provider === "live_chat") return true;
     if (operation === "sendRead")
       return ["whatsapp", "messenger", "instagram", "tiktok"].includes(provider);
     if (operation === "sendTyping")
@@ -2173,6 +2212,40 @@ function readOptionalString(
   return readLegacyParameter(context, itemIndex, legacyParamName);
 }
 
+function onboardingDetails(ctx: IExecuteFunctions, index: number): IDataObject {
+  const options = ctx.getNodeParameter(
+    "onboardingAdditionalOptions",
+    index,
+    {},
+  ) as IDataObject;
+  let metadata = options.metadata;
+  if (typeof metadata === "string") {
+    try {
+      metadata = JSON.parse(metadata);
+    } catch {
+      throw new NodeOperationError(
+        ctx.getNode(),
+        "Enter valid JSON for Metadata",
+      );
+    }
+  }
+  if (
+    metadata !== undefined &&
+    (!metadata || typeof metadata !== "object" || Array.isArray(metadata))
+  ) {
+    throw new NodeOperationError(
+      ctx.getNode(),
+      "Enter a JSON object for Metadata",
+    );
+  }
+  return {
+    expires_in_seconds: options.expiresInSeconds,
+    metadata,
+    customer_name: options.customerName,
+    customer_email: options.customerEmail,
+  };
+}
+
 async function executeMessageOperation(
   this: IExecuteFunctions,
   operation: string,
@@ -2198,6 +2271,7 @@ async function executeMessageOperation(
           itemIndex,
           "es",
         ) as string,
+        ...onboardingDetails(this, itemIndex),
         return_url: readOptionalString(
           this,
           itemIndex,
@@ -2231,11 +2305,16 @@ async function executeMessageOperation(
     const messageId = readLegacyParameter(this, itemIndex, "messageId");
     const channel = readOptionalString(this, itemIndex, "options", "messageChannel");
     if (humanizedDelivery === true || humanizedDelivery === "humanized") {
+      if (readOptionalString(this, itemIndex, "options", "at")) {
+        throw new NodeOperationError(this.getNode(), "Choose standard delivery to schedule a message", {itemIndex});
+      }
       return easyhookRequest.call(
         this,
         "POST",
         "/v1/messages/humanized-text",
         cleanObject({ from, to, body, message_id: messageId, channel }),
+        undefined,
+        requestHeaders,
       );
     }
     const at = readOptionalString(this, itemIndex, "options", "at");
@@ -2248,11 +2327,12 @@ async function executeMessageOperation(
         to,
         body,
         at,
+        expires_at: requestOptions.expiresAt,
         client_reference: clientReference,
         channel,
       }),
       undefined,
-      at ? requestHeaders : undefined,
+      requestHeaders,
     );
   }
 
@@ -2432,10 +2512,11 @@ async function executeMessageOperation(
       from,
       to,
       channel,
-      type,
+      type: type === "file" ? "document" : type,
       caption,
       filename,
       at,
+      expires_at: requestOptions.expiresAt,
       client_reference: clientReference,
     });
     if (referenceType === "media_name")
@@ -2450,7 +2531,7 @@ async function executeMessageOperation(
       "/v1/messages/media",
       body,
       undefined,
-      at ? requestHeaders : undefined,
+      requestHeaders,
     );
   }
 
@@ -2522,14 +2603,16 @@ async function executeMessageOperation(
             ? legacyParameters
             : undefined,
         at,
+        expires_at: requestOptions.expiresAt,
         client_reference: clientReference,
       }),
       undefined,
-      at ? requestHeaders : undefined,
+      requestHeaders,
     );
   }
 
   if (operation === "sendFlow") {
+    const flowData = buildKeyValueObject(this.getNodeParameter("flowData", itemIndex, {}) as IDataObject);
     const to = this.getNodeParameter("to", itemIndex) as string;
     return easyhookRequest.call(
       this,
@@ -2541,9 +2624,7 @@ async function executeMessageOperation(
         flow_name: this.getNodeParameter("flowName", itemIndex) as string,
         body: this.getNodeParameter("flowBody", itemIndex) as string,
         cta: this.getNodeParameter("flowCta", itemIndex) as string,
-        payload: buildKeyValueObject(
-          this.getNodeParameter("flowData", itemIndex, {}) as IDataObject,
-        ),
+        flow_action_payload: Object.keys(flowData).length ? flowData : undefined,
       }),
     );
   }
@@ -2634,6 +2715,7 @@ async function executeMessageOperation(
           itemIndex,
           "es",
         ) as string,
+        ...onboardingDetails(this, itemIndex),
         return_url: readOptionalString(
           this,
           itemIndex,
@@ -2650,22 +2732,18 @@ async function executeMessageOperation(
       this,
       "POST",
       "/v1/messages/read",
-      cleanObject({ from, message_id: messageId }),
+      cleanObject({ from, to: this.getNodeParameter("to", itemIndex, "") as string, message_id: messageId }),
     );
   }
 
   if (operation === "sendTyping") {
-    const messageId = readOptionalString(
-      this,
-      itemIndex,
-      "messageControlAdditionalOptions",
-      "messageId",
-    );
+    const messageId = readOptionalString(this, itemIndex, "messageControlAdditionalOptions", "messageId");
+    if (!messageId) throw new NodeOperationError(this.getNode(), "Add Inbound Message ID in Additional Options using message.id", {itemIndex});
     return easyhookRequest.call(
       this,
       "POST",
       "/v1/messages/typing",
-      cleanObject({ from, message_id: messageId }),
+      cleanObject({ from, to: this.getNodeParameter("to", itemIndex, "") as string, message_id: messageId }),
     );
   }
 

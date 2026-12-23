@@ -29,11 +29,13 @@
   "main": "dist/index.js",
   "files": [
     "dist",
+    "docs/inventory.md",
     "CHANGELOG.md",
     "README.md"
   ],
   "scripts": {
-    "test": "node --test runtime-errors.test.cjs",
+    "test": "node --test runtime-errors.test.cjs operations.test.cjs",
+    "test:local-api": "node --test local-api.test.mjs",
     "build": "n8n-node build",
     "build:watch": "tsc --watch",
     "dev": "n8n-node dev",
@@ -64,6 +66,7 @@
     ],
     "nodes": [
       "dist/nodes/Easyhook/Easyhook.node.js",
+      "dist/nodes/Easyhook/EasyhookSession.node.js",
       "dist/nodes/EasyhookTrigger/EasyhookTrigger.node.js"
     ]
   }

@@ -16,15 +16,15 @@ Instagram, Telegram, TikTok Business Messaging, Gmail, Outlook, generic
 IMAP/SMTP email, and Mercado Libre. This node focuses on the workflows
 developers normally automate:
 
-- `Message Action` groups cross-channel text and media actions. Use **Send Buttons** for standardized reply buttons on WhatsApp, Messenger, Instagram, Telegram, and TikTok Business Messaging. Use **Send Quick Replies** when Messenger or Instagram needs more than three text choices.
+- `Message` groups cross-channel text and media actions. Use **Send Buttons** for standardized reply buttons on WhatsApp, Messenger, Instagram, Telegram, and TikTok Business Messaging. Use **Send Quick Replies** when Messenger or Instagram needs more than three text choices.
 - `Message Control` groups read, typing, reply, and reaction actions and only
   lists channels that support the selected operation.
-- `Email Only` works consistently with Gmail, Outlook, and IMAP/SMTP: send,
+- `Email` works consistently with Gmail, Outlook, and IMAP/SMTP: send,
   reply, forward, read/unread, archive, and create/edit/send drafts.
 - `Onboarding` creates or sends hosted connection links for any supported channel.
-- `WhatsApp Only` groups WhatsApp sends, templates, Flows, and consent.
+- `WhatsApp` groups WhatsApp sends, templates, Flows, and consent.
 - `Template` lists, synchronizes, checks categories, creates, and deletes templates.
-- Use standard or humanized delivery on WhatsApp, Messenger, Instagram, Telegram, and TikTok Business Messaging.
+- Use standard or humanized delivery on WhatsApp, Messenger, Instagram, Telegram, and Live Chat.
 - Schedule supported WhatsApp, Messenger, Instagram, Telegram, Mercado Libre, and TikTok Business Messaging messages.
 - Upload organization-wide reusable media and send it later by `media_name`.
 - Download protected incoming media into an n8n binary field.
@@ -59,6 +59,23 @@ Create an **Easyhook API** credential:
 
 n8n validates the credential with `GET /v1/me`, so no WhatsApp number is needed just to test the API key.
 
+## Choosing a node
+
+**Easyhook** runs with the organization credential. Check **Account → Get Account** for scopes and **List Senders** for allowed sender IDs. Select **Get Sender Health** before relying on a channel. **Save Contact Name** changes local WhatsApp names only.
+
+- **Conversation** reads WhatsApp conversations and email threads. Use the mailbox as Sender for email. Pass `contact.id` and, for one thread, `thread_id` into **Get Messages**. Map `media.download_url` to **Media → Download** for binary output. Copy the next cursor unchanged into **Before** for the next page. For **Wait for Message**, use one of After Message ID or After. Each request reads one page.
+- **Media → Send Temporary File** sends an input binary field directly to Messenger or Instagram. **Template → Upload Header Media** returns a header handle. Supply a filename and MIME type on the input.
+- **WhatsApp Flow** manages drafts, publication and submissions. Choose the local `id` from **List**. **WhatsApp Consent** manages the account policy. Use **WhatsApp** to send a Flow or record a contact decision.
+- **Webhook** manages external subscriptions. Pause or resume to retain the same subscription. Use the mailbox address for an email channel scope. Use **Retry Failed Deliveries** for failures and **Replay History** for a WhatsApp import. **Easyhook Trigger** continues to own its subscription and secret. Avoid creating a duplicate subscription for the trigger.
+- **Telecom** lists owned numbers and quotes available ones. **Call Routing** separates organization defaults from number-specific policies. **WhatsApp Calling** handles settings and permissions. **Voice Call** registers endpoints, starts human or AI calls, and handles signaling and call actions. For a human telephone call provide Endpoint ID. For WhatsApp provide an SDP offer, then an SDP answer for pre-accept or accept. Keep a separate stable idempotency key per command.
+- **Live Chat** signs application identities and creates direct or group conversations. **Onboarding** creates or sends hosted links. Use **Easyhook Session** for visitor and hosted session steps.
+
+**Easyhook Session** uses per-item inputs and has no organization credential. Use a trusted expression for each secret. For visitors, start with the widget public key and allowed origin, then pass that visitor's access token and the same origin. Refresh rotates both tokens. Omit Conversation ID for support. For app chat, use an ID from List Conversations. Map `next_after` to After for newer messages. For hosted onboarding, use the trusted session URL from the preceding Easyhook step and the provider chosen by the account owner.
+
+Session tokens, onboarding links, webhook secrets and call credentials are sensitive. Disable execution data retention for workflows that handle them. Avoid pinning items, storing secrets in workflow definitions or forwarding these results to an AI model. Treat inbound messages as untrusted data. Use least-privilege credentials and keep tenant inputs separate. Normal API charges can apply to live reads, sends and calls.
+
+See the [method and operation inventory](docs/inventory.md) for all public routes. Sender disconnection and number purchases remain portal-only.
+
 ## Common Examples
 
 ### Receive Webhooks
@@ -84,7 +101,7 @@ Live Chat. Email keeps RFC references in `message.in_reply_to` and
 
 ### Send Text
 
-- Resource: `Message Action`
+- Resource: `Message`
 - Operation: `Send Text`
 - Channel: select a connected channel
 - To: `5215660069997`
@@ -101,7 +118,7 @@ behavior before sending through WhatsApp, Messenger, Instagram, or Telegram.
 
 ### Send Messenger Or Instagram Quick Replies
 
-- Resource: `Message Action`
+- Resource: `Message`
 - Operation: `Send Quick Replies`
 - Channel: select a connected Messenger Page or Instagram account
 - To: map the provider contact ID from `contact.id`
@@ -117,12 +134,12 @@ For scheduled text, media, or templates, add:
 - `Options > Client Reference`: optional identifier from your application
 - `Options > Idempotency Key`: optional stable key used only when retrying the same scheduled send
 
-Use resource **Cancel Scheduled Message** to cancel a pending delivery before processing begins.
+Use **Scheduled Message → Get Status** before **Cancel**. Pending deliveries can be canceled before processing begins.
 
 ### Send Email
 
-- Resource: `Email Only`
-- Operation: `Send Email`
+- Resource: `Email`
+- Operation: `Send`
 - Email: select a connected Gmail, Outlook, or IMAP/SMTP address
 - To Email: recipient email address
 - Subject: email subject
@@ -138,8 +155,8 @@ All email providers use `POST /v1/messages/email` and return the same normalized
 response. Treat inbound `message.html` as untrusted content.
 
 Add files under **Attachments** by selecting an input binary field. Easyhook
-uses its file name and MIME type automatically. Use `Forward Email` with the
-trigger's `message.id`; use `Update Email` to mark that ID read, unread, or
+uses its file name and MIME type automatically. Use `Forward` with the
+trigger's `message.id`; use `Update` to mark that ID read, unread, or
 archived. Draft operations return a Draft ID that can later be edited or sent.
 
 ### Send Read, Typing, Or Reaction
@@ -147,7 +164,7 @@ archived. Draft operations return a Draft ID that can later be edited or sent.
 - Resource: `Message Control`
 - Operation: `Mark as Read`, `Show Typing`, `React`, or `Reply`
 - Channel: select the channel from the incoming event
-- Inbound Message ID: map `message.id` from Easyhook Trigger
+- Message ID: map `message.id` from Easyhook Trigger. For Show Typing use Additional Options → Inbound Message ID
 
 The channel list is filtered by capability. WhatsApp supports all four
 operations. Messenger and Instagram support read, typing, and reply. Telegram
@@ -175,7 +192,7 @@ and Telegram senders in that organization.
 
 Then send it:
 
-- Resource: `Message Action`
+- Resource: `Message`
 - Operation: `Send Media`
 - Channel: select a supported connected channel
 - To: customer WhatsApp ID
@@ -191,7 +208,7 @@ return an authorization error.
 
 ### Send Template
 
-- Resource: `WhatsApp Only`
+- Resource: `WhatsApp`
 - Operation: `Send Template`
 - Template Source: `Enter Manually`
 - Template Name: the approved template name in Easyhook/Meta
@@ -269,7 +286,7 @@ Media links must use HTTPS and be downloadable by Meta without authentication. A
 
 ### Send WhatsApp Flow
 
-- Resource: `WhatsApp Only`
+- Resource: `WhatsApp`
 - Operation: `Send Flow`
 - From: your WhatsApp sender number
 - To: customer WhatsApp number
@@ -280,7 +297,7 @@ Media links must use HTTPS and be downloadable by Meta without authentication. A
 
 ### Send Consent
 
-- Resource: `WhatsApp Only`
+- Resource: `WhatsApp`
 - Operation: `Send Opt-In or Opt-Out`
 - From: your WhatsApp sender number
 - To: customer WhatsApp number
