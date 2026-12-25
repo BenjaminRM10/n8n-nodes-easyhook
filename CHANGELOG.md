@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.3.0 (draft, pending approval)
+## 0.3.0
 
 - Build workflows with 84 Easyhook actions and 15 Easyhook Session actions. The route inventory covers 98 public routes directly and four aliases. Disconnecting senders and buying numbers remain portal-only.
 - Check account permissions and sender health, update contact names, page through conversations or email threads, wait for new messages and check scheduled deliveries. Send temporary Messenger or Instagram files from binary input.
